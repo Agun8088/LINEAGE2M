@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Data Online (Update Otomatis)</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        th, td { border: 1px solid #e2e8f0; padding: 12px 16px; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans">
+
+    <div class="max-w-6xl mx-auto p-6">
+        <div class="bg-white p-6 rounded-xl shadow-xs mb-6 border border-gray-100">
+            <h1 class="text-2xl font-bold text-blue-600">Monitoring Data Real-Time</h1>
+            <p class="text-sm text-gray-500 mt-1">Data sinkron otomatis dengan Google Sheets setiap kali halaman dimuat.</p>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-xs overflow-hidden border border-gray-100">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse" id="data-table">
+                    <thead class="bg-gray-100 text-gray-700 font-semibold">
+                        <tr id="table-header">
+                            </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200" id="table-body">
+                        <tr>
+                            <td colspan="100" class="text-center py-8 text-gray-400">Memuat data terbaru...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // GANTI LINK DI BAWAH INI DENGAN LINK CSV GOOGLE SHEETS ANDA
+        const csvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQED-7E0yp8Ieta-KFYWIcLsbOhwIy6WkjJlP08HDMeKdDF7qk7AqzeIfI-j06by3Znxla9MY9RsNGZ/pub?gid=0&single=true&output=csv";
+
+        // Fungsi pembantu untuk memparsing CSV sederhana
+        function parseCSV(text) {
+            let lines = text.split('\n');
+            return lines.map(line => {
+                // Mengatasi koma di dalam tanda kutip (jika ada teks panjang)
+                let matches = line.match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || line.split(',');
+                return matches.map(cell => cell.replace(/^"|"$/g, '').trim());
+            });
+        }
+
+        async function loadData() {
+            try {
+                const response = await fetch(csvUrl);
+                const dataText = await response.text();
+                const rows = parseCSV(dataText).filter(row => row.length > 0 && row.some(cell => cell !== ""));
+
+                if (rows.length === 0) return;
+
+                // 1. Render Header (Baris Pertama)
+                const headerRow = rows[0];
+                const headerContainer = document.getElementById('table-header');
+                headerContainer.innerHTML = headerRow.map(col => `<th class="p-4">${col}</th>`).join('');
+
+                // 2. Render Body Data (Baris Seterusnya)
+                const bodyContainer = document.getElementById('table-body');
+                bodyContainer.innerHTML = '';
+
+                for (let i = 1; i < rows.length; i++) {
+                    const rowData = rows[i];
+                    // Samakan jumlah kolom dengan header agar tidak berantakan
+                    while (rowData.length < headerRow.length) rowData.push("");
+                    
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-gray-50 transition-colors";
+                    tr.innerHTML = rowData.map(cell => `<td class="p-4 text-sm">${cell}</td>`).join('');
+                    bodyContainer.appendChild(tr);
+                }
+            } catch (error) {
+                console.error("Gagal memuat data:", error);
+                document.getElementById('table-body').innerHTML = `
+                    <tr>
+                        <td colspan="100" class="text-center py-8 text-red-500 font-semibold">
+                            Gagal memuat data dari Google Sheets. Pastikan link CSV sudah benar dan dipublikasikan.
+                        </td>
+                    </tr>`;
+            }
+        }
+
+        // Jalankan fungsi saat halaman dibuka
+        loadData();
+    </script>
+</body>
+</html>
